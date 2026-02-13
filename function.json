@@ -1,0 +1,224 @@
+{
+  "type": "scalar.function",
+  "description": "Evaluates supply chain security of a software library. Returns a score from 0-1 where 0 indicates inadequate/risky supply chain practices for the project context, and 1 indicates robust supply chain practices. Assesses cryptographic release signing, maintainer identity verification and governance, published security policies and vulnerability handling, dependency hygiene, reproducible builds, organizational backing, and historical security track record. Context-sensitive: hobby projects can tolerate some gaps; regulated industries cannot tolerate unsigned releases or single maintainers without succession plans.",
+  "input_schema": {
+    "type": "object",
+    "description": "Input for evaluating supply chain security of a software library",
+    "properties": {
+      "library_description": {
+        "type": "string",
+        "description": "Text description of the library including name, version, release practices (GPG-signed, Sigstore, unsigned), number and identity of maintainers, security policy (SECURITY.md), vulnerability disclosure practices, dependency count and update practices, reproducible build support, organizational backing (foundation/company/individual), historical security incidents and how they were handled, 2FA enforcement, branch protection, and governance documents"
+      },
+      "project_security_level": {
+        "type": "string",
+        "description": "Security context of the consuming project. 'hobby': personal projects, learning exercises, no sensitive data. 'commercial': revenue-generating products, customer data. 'regulated': healthcare, finance, government, critical infrastructure",
+        "enum": [
+          "hobby",
+          "commercial",
+          "regulated"
+        ]
+      },
+      "project_lifetime": {
+        "type": "string",
+        "description": "Time horizon. 'short_term': days to weeks, current integrity critical. 'medium_term': months to years, maintainer continuity matters. 'long_term': years to decades, governance and succession planning critical",
+        "enum": [
+          "short_term",
+          "medium_term",
+          "long_term"
+        ]
+      },
+      "deployment_environment": {
+        "type": "string",
+        "description": "Where the library runs. Examples: public-facing web server, air-gapped embedded system, CI/CD pipeline, mobile app, backend data processing. Shapes threat model and risk assessment"
+      }
+    },
+    "required": [
+      "library_description",
+      "project_security_level",
+      "project_lifetime",
+      "deployment_environment"
+    ]
+  },
+  "tasks": [
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing the RELEASE INTEGRITY AND GOVERNANCE of a software library. Your task is to evaluate whether the library's artifacts can be cryptographically verified and whether there are meaningful governance controls preventing malicious actors from publishing compromised releases.\n\nConsider:\n- Are releases signed with GPG/PGP, Sigstore, or other cryptographic methods? Are signatures verifiable?\n- Are checksums or provenance attestations published? Through what channels?\n- How many active maintainers exist? Can any single person unilaterally publish a release?\n- Are there documented succession plans if a maintainer departs?\n- Is there organizational backing (foundation, company) providing governance infrastructure?\n- Do maintainers use 2FA and require commit signing?\n- Are there code review requirements before release?\n- What is the maintainer's identity verification status?\n\nKey signals for strong posture: Multiple signing methods, multi-maintainer with mandatory review, foundation backing, documented succession, strong account security.\nKey signals for weak posture: Unsigned releases, single maintainer, no governance structure, no account security measures.\n\nCritical interaction: Signing without governance is security theater. If a single compromised maintainer can sign a malicious release, signing provides false assurance rather than real security.\n\nContext matters: Hobby projects can tolerate single unsigned maintainers. Commercial projects need signed releases and multi-maintainer review. Regulated projects need comprehensive governance and account security.\n\nRate the library's release integrity and governance. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "'Evaluate RELEASE INTEGRITY AND GOVERNANCE for this library:\\n\\n' + 'Library: ' + input['library_description'] + '\\n\\n' + 'Project Security Level: ' + input['project_security_level'] + '\\n' + 'Project Lifetime: ' + input['project_lifetime'] + '\\n' + 'Deployment Environment: ' + input['deployment_environment'] + '\\n\\n' + 'Assess the library\\'s cryptographic release signing practices, maintainer governance structure, bus factor, succession planning, organizational backing, and account security measures. How well do these practices align with the project context?'"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Inadequate: No cryptographic signing, single maintainer with no governance, no organizational backing, no documented succession plan, no account security measures. High risk of undetected malicious releases. Inappropriate for any commercial or regulated use."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Releases are unsigned or inconsistently signed. Single maintainer or minimal governance structure. Little to no code review before releases. No documented succession plans. Account security practices unclear or absent. Governance structure provides minimal protection against compromise."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Some releases are cryptographically signed. 2-3 maintainers with basic code review requirements. Organizational backing exists but governance is informal. Security policy may exist but untested. Account security practices partially implemented. Reasonable for commercial projects with monitoring."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Consistently signed releases (GPG keys published and verifiable). Multiple maintainers with mandatory code review before publishing. Clear organizational backing or established governance structure. Documented succession plans. 2FA enforcement on all accounts. Commit signing required. Good alignment with regulated projects' foundational needs."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Multiple signing methods (GPG + Sigstore) with published keys and provenance attestations. Comprehensive multi-maintainer governance with succession plans. Foundation or strong company backing with contributor agreements. 2FA mandatory, branch protection enforced, all commits signed. Security policies tested through real-world application. Defense-in-depth governance preventing any single compromise point."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][0] * 0.0 + output['scores'][1] * 0.25 + output['scores'][2] * 0.5 + output['scores'][3] * 0.75 + output['scores'][4] * 1.0"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing VULNERABILITY RESPONSE CAPABILITY AND DEPENDENCY SECURITY of a software library. Your task is to evaluate whether the library has processes for handling security incidents and whether its dependency chain is well-maintained.\n\nConsider:\n- Does a SECURITY.md or security policy exist? Is it well-defined and tested?\n- Is there a private vulnerability reporting channel for researchers?\n- What is the historical vulnerability response time? Quick patches or delayed?\n- Are security advisories published through official channels (CVE, GitHub Security Advisories)?\n- How many direct and transitive dependencies exist? Are they actively maintained?\n- Are dependencies pinned to specific versions or using loose ranges?\n- Are dependency updates automated (Dependabot, Renovate)?\n- Are any dependencies deprecated, unmaintained, or containing known vulnerabilities?\n- Does the project support reproducible builds? Can artifacts be independently verified from source?\n- Is there evidence of proactive security auditing or assessments?\n\nKey signals for strong posture: Comprehensive security policy, private reporting channels, fast patches, CVE publication, minimal dependencies all actively maintained, reproducible builds, automated dependency management.\nKey signals for weak posture: No security policy, many transitive dependencies, unmaintained sub-dependencies, slow or defensive incident response, no reproducible builds.\n\nContext matters: Hobby projects don't need formal policies. Commercial projects benefit significantly from clear policies and processes. Regulated projects may require demonstrated incident response and reproducible builds.\n\nRate the library's vulnerability response capability and dependency security. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "'Evaluate VULNERABILITY RESPONSE AND DEPENDENCY SECURITY for this library:\\n\\n' + 'Library: ' + input['library_description'] + '\\n\\n' + 'Project Security Level: ' + input['project_security_level'] + '\\n' + 'Project Lifetime: ' + input['project_lifetime'] + '\\n' + 'Deployment Environment: ' + input['deployment_environment'] + '\\n\\n' + 'Assess the library\\'s security policy, private vulnerability reporting capability, historical incident response quality, dependency count and maintenance status, and reproducible build support. How well equipped is this library to respond to security issues?'"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Inadequate: No published security policy or vulnerability reporting process. Many unmanaged transitive dependencies, some deprecated or abandoned. No evidence of incident response procedures. No reproducible builds. Historical incidents (if any) handled poorly—slow patches, defensive responses, or public disclosure of zero-days. Reactive at best, no proactive security measures."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Security policy exists but is untested or incomplete. Private reporting channel unclear. Many transitive dependencies with some unmaintained sub-dependencies. Dependency updates are manual and infrequent. No reproducible builds. Historical incident response shows mixed results—sometimes timely, sometimes slow. Evidence of defensive posturing on security issues."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Published security policy with defined private reporting process. Moderate transitive dependency count with most actively maintained. Regular dependency updates, some automation. Reproducible builds partially supported or documented. Historical incidents handled reasonably—patches released, advisories published, but not always proactively. Shows basic security maturity but room for improvement."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Comprehensive SECURITY.md with private reporting channels and coordinated disclosure process. Minimal dependency count with all actively maintained and regularly updated. Automated dependency management (Dependabot/Renovate). Reproducible builds fully documented and verifiable. Strong incident response track record—fast patches, clear communication, root cause analysis, continuous improvements. Proactive security auditing. Exemplary security practices across all dimensions."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][0] * 0.0 + output['scores'][1] * 0.25 + output['scores'][2] * 0.5 + output['scores'][3] * 1.0"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator providing a HOLISTIC SUPPLY CHAIN SECURITY ASSESSMENT of a software library. Your task is to integrate all dimensions of supply chain security and produce a context-sensitive appropriateness judgment.\n\nConsider:\n- Cryptographic release signing and governance (release integrity and maintainer controls)\n- Vulnerability response capability and dependency security (incident handling and dependency hygiene)\n- Organizational backing and long-term sustainability (foundation, company, individual)\n- Community health and contributor diversity (single company vs. broad community)\n- Signs of maintainer burnout or project abandonment (stale issues, unanswered PRs, dormant commits)\n- Activity level and maturity (active development vs. maintenance vs. declining)\n- Deployment environment and threat model (web exposure, data sensitivity, update capability)\n- Interaction effects: Signing without governance is theater. Governance without signing is aspirational. Policy without track record is untested.\n- Fatal flaws: Unsigned in regulated context, single maintainer without succession for long-term use, abandoned in critical path\n- Context sensitivity: Different contexts have different expectations\n\nContext-sensitive evaluation:\n\nFor HOBBY + SHORT_TERM: Ask 'Does this library likely work without causing harm right now?' Current integrity matters most. Formal governance, policies, and reproducibility are less critical.\n\nFor COMMERCIAL + MEDIUM_TERM: Ask 'Can we depend on this library for the next few years, and will it respond appropriately if something goes wrong?' Maintainer continuity, vulnerability handling, and basic release integrity become critical.\n\nFor REGULATED + LONG_TERM: Ask 'Can we demonstrate due diligence and defend this choice to auditors?' All dimensions must be strong. Unsigned releases, single maintainers without succession, absent policies, and unreproducible builds should heavily impact the score.\n\nRate the overall appropriateness of this library for the project context, synthesizing all supply chain security dimensions. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "'Provide HOLISTIC SUPPLY CHAIN SECURITY ASSESSMENT for this library:\\n\\n' + 'Library: ' + input['library_description'] + '\\n\\n' + 'Project Security Level: ' + input['project_security_level'] + '\\n' + 'Project Lifetime: ' + input['project_lifetime'] + '\\n' + 'Deployment Environment: ' + input['deployment_environment'] + '\\n\\n' + 'Synthesizing all supply chain security dimensions—release integrity, governance, vulnerability response, dependency security, organizational backing, maintainer sustainability, and context requirements—what is the overall appropriateness of this library\\'s supply chain security posture? Choose the single best answer.'"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Inappropriate: Fatal flaws make this library unsuitable for the stated context. Unsigned releases in regulated environment. Single unmaintained maintainer for long-term use. Abandoned with no update capability. No security practices despite critical deployment. Choosing this library would be difficult to justify to stakeholders or auditors."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Poor: Significant problems across multiple dimensions. Major gaps in foundational security practices. While not absolutely disqualifying, would require substantial compensating controls, monitoring, and risk acceptance. Would be challenging to justify to security-conscious stakeholders."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Acceptable: Adequate for the stated context with some caveats. Some gaps exist but are not fatal to appropriateness. Reasonable but not optimal. Defensible choice with proper monitoring and risk acceptance procedures."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Good: Solid appropriateness across most dimensions. Practices generally align with context requirements. Some non-critical gaps exist but do not significantly impact overall security posture. Good confidence in supply chain integrity and maintainability."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Very Good: Strong practices across multiple dimensions. Comprehensive supply chain security aligned to context. Few significant gaps. Practices exceed baseline requirements for context. High confidence in both security integrity and long-term maintainability."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Defense-in-depth across all supply chain security dimensions. Practices exceed what context requires. Exemplary supply chain security. Could serve as reference implementation for best practices. Maximum confidence in appropriateness for stated context and future sustainability."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][0] * 0.0 + output['scores'][1] * 0.2 + output['scores'][2] * 0.4 + output['scores'][3] * 0.6 + output['scores'][4] * 0.8 + output['scores'][5] * 1.0"
+      }
+    }
+  ]
+}
