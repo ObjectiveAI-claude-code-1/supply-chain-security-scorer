@@ -1,6 +1,6 @@
 {
   "type": "scalar.function",
-  "description": "Evaluates supply chain security of software libraries with context-sensitive scoring. Assesses cryptographic signing, maintainer governance, security policies, dependency hygiene, reproducible builds, and organizational backing. Returns 0-1 score: hobby projects tolerate gaps; regulated cannot tolerate unsigned or single-maintainer without succession.",
+  "description": "Context-sensitive supply chain security evaluation of software libraries. Assesses signing, governance, security policies, dependencies, reproducible builds. Hobby projects tolerate gaps; regulated cannot tolerate unsigned or single-maintainer without succession.",
   "input_schema": {
     "type": "object",
     "description": "Input for evaluating supply chain security of a software library",
